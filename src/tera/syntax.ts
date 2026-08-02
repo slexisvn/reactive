@@ -41,32 +41,47 @@ function isAssignmentForm(context: ParserContext, name: string): boolean {
     context.peek(2).value === "=";
 }
 
-function parseAssignmentName(context: ParserContext): { start: ParserToken; name: string } {
+function parseAssignmentName(context: ParserContext): { start: ParserToken; name: string; nameToken: ParserToken } {
   const start = context.advance();
-  const name = context.tokenString(context.expect("Identifier"), "reactive binding");
+  const nameToken = context.expect("Identifier");
+  const name = context.tokenString(nameToken, "reactive binding");
   context.expect("Punctuator", "=");
-  return { start, name };
+  return { start, name, nameToken };
+}
+
+function reactiveAssignment(
+  context: ParserContext,
+  start: ParserToken,
+  name: string,
+  nameToken: ParserToken,
+  value: TeraAstNode,
+  callee: string,
+  kind: ReactiveKind,
+): TeraAstNode {
+  const target = context.withSpan(identifier(name), nameToken);
+  const expression = assignment(target, markReactiveCallee(call(identifier(callee), [value]), callee));
+  return markReactiveBinding(context.withSpan(expression, start), name, kind);
 }
 
 function parseSignal(context: ParserContext): TeraAstNode | null {
   if (!isAssignmentForm(context, "signal")) return null;
-  const { start, name } = parseAssignmentName(context);
+  const { start, name, nameToken } = parseAssignmentName(context);
   const init = context.parseExpression();
-  return markReactiveBinding(context.withSpan(assignment(name, markReactiveCallee(call(identifier("Signal"), [init]), "Signal")), start), name, "signal");
+  return reactiveAssignment(context, start, name, nameToken, init, "Signal", "signal");
 }
 
 function parseComputed(context: ParserContext): TeraAstNode | null {
   if (!isAssignmentForm(context, "computed")) return null;
-  const { start, name } = parseAssignmentName(context);
+  const { start, name, nameToken } = parseAssignmentName(context);
   const body = context.parseExpression();
-  return markReactiveBinding(context.withSpan(assignment(name, markReactiveCallee(call(identifier("computed"), [arrowExpression(body)]), "computed")), start), name, "computed");
+  return reactiveAssignment(context, start, name, nameToken, arrowExpression(body), "computed", "computed");
 }
 
 function parseResource(context: ParserContext): TeraAstNode | null {
   if (!isAssignmentForm(context, "resource")) return null;
-  const { start, name } = parseAssignmentName(context);
+  const { start, name, nameToken } = parseAssignmentName(context);
   const body = context.parseExpression();
-  return markReactiveBinding(context.withSpan(assignment(name, markReactiveCallee(call(identifier("resource"), [arrowExpression(body)]), "resource")), start), name, "resource");
+  return reactiveAssignment(context, start, name, nameToken, arrowExpression(body), "resource", "resource");
 }
 
 function parseEffect(context: ParserContext): TeraAstNode | null {

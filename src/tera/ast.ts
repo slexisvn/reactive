@@ -14,12 +14,12 @@ export function member(object: TeraAstNode, property: string): TeraAstNode {
   return { type: "MemberExpression", object, property, computed: false };
 }
 
-export function assignment(name: string, value: TeraAstNode): TeraAstNode {
+export function assignment(target: string | TeraAstNode, value: TeraAstNode): TeraAstNode {
   return {
     type: "ExpressionStatement",
     expression: {
       type: "AssignmentExpression",
-      target: identifier(name),
+      target: typeof target === "string" ? identifier(target) : target,
       value,
     },
   };

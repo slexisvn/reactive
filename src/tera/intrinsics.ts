@@ -1,0 +1,16 @@
+export const REACTIVE_INTRINSICS = {
+  signal: "__tera_reactive_signal",
+  read: "__tera_reactive_read",
+  write: "__tera_reactive_write",
+  update: "__tera_reactive_update",
+  computed: "__tera_reactive_computed",
+  effect: "__tera_reactive_effect",
+  resource: "__tera_reactive_resource",
+  batch: "__tera_reactive_batch",
+  untrack: "__tera_reactive_untrack",
+  watch: "__tera_reactive_watch",
+  peek: "__tera_reactive_peek",
+  get: "__tera_reactive_get",
+  mutate: "__tera_reactive_mutate",
+  refetch: "__tera_reactive_refetch",
+} as const;

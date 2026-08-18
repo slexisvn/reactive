@@ -29,6 +29,10 @@ export class Computed<T> extends ReactiveSource {
     );
   }
 
+  protected override get derivationFrame(): ReactiveObserver | null {
+    return this.observer;
+  }
+
   get value(): T {
     if (this.dirty) this.observer.run();
     this.track();

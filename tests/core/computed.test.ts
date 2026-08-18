@@ -180,4 +180,41 @@ describe("Computed", () => {
     expect(() => self.value).toThrow(ReactiveCycleError);
   });
 
+  it("pulls a stale sibling from a diamond without reporting a cycle", () => {
+    const price = signal(12.5, { name: "price" });
+    const quantity = signal(2, { name: "quantity" });
+    const coupon = signal(0, { name: "coupon" });
+    const subtotal = computed(() => price.value * quantity.value, { name: "subtotal" });
+    const discount = computed(() => subtotal.value * coupon.value, { name: "discount" });
+    const total = computed(() => subtotal.value - discount.value, { name: "total" });
+    const seen: number[] = [];
+
+    total.subscribe(() => {});
+    const stop = effect(() => {
+      seen.push(total.value);
+    });
+
+    quantity.set(3);
+    coupon.set(0.1);
+    price.update((value) => value + 2.5);
+
+    expect(seen).toEqual([25, 37.5, 33.75, 40.5]);
+    expect(total.value).toBe(40.5);
+    expect(discount.value).toBe(4.5);
+    stop();
+  });
+
+  it("still reports a cycle when a computed writes one of its own dependencies", () => {
+    const count = signal(0, { name: "count" });
+    const looping = computed(() => {
+      const next = count.value + 1;
+      count.set(next);
+      return next;
+    }, { name: "looping" });
+
+    count.subscribe(() => {});
+
+    expect(() => looping.value).toThrow(ReactiveCycleError);
+  });
+
 });

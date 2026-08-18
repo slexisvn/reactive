@@ -21,6 +21,7 @@ export type Disposable = {
 
 let activeObserver: ReactiveObserver | null = null;
 let activeOwner: ReactiveOwner | null = null;
+let notifyingDerivation: ReactiveObserver | null = null;
 let batchDepth = 0;
 let flushing = false;
 const pendingComputations = new Set<ReactiveObserver>();
@@ -159,13 +160,25 @@ export abstract class ReactiveSource {
     return this.observers.size;
   }
 
+  protected get derivationFrame(): ReactiveObserver | null {
+    return null;
+  }
+
   protected track(): void {
     activeObserver?.dependOn(this);
   }
 
   protected notifyObservers(): void {
     emitReactiveDebugEvent({ kind: "notify", source: this.debugName, observerCount: this.observers.size });
-    for (const observer of [...this.observers]) observer.notify();
+    const previousDerivation = notifyingDerivation;
+    notifyingDerivation = this.derivationFrame;
+    beginBatch();
+    try {
+      for (const observer of [...this.observers]) observer.notify();
+    } finally {
+      notifyingDerivation = previousDerivation;
+      endBatch();
+    }
   }
 
   protected clearObservers(): void {
@@ -207,7 +220,7 @@ export class ReactiveObserver extends ReactiveOwner {
 
   notify(): void {
     if (this.disposedState) return;
-    if (this.running) throw new ReactiveCycleError(this.label);
+    if (this.running && !this.notifiedByPull()) throw new ReactiveCycleError(this.label);
     if (this.notifyBody) {
       this.notifyBody();
       return;
@@ -283,6 +296,10 @@ export class ReactiveObserver extends ReactiveOwner {
     this.clearDependencies();
   }
 
+  private notifiedByPull(): boolean {
+    return notifyingDerivation !== null && notifyingDerivation !== this;
+  }
+
   private beginTracking(): void {
     this.trackingEpoch++;
     if (this.trackingEpoch <= Number.MAX_SAFE_INTEGER) return;
@@ -332,13 +349,21 @@ export function flushReactiveUpdates(): void {
   }
 }
 
-export function batch<T>(run: ReactiveReader<T>): T {
+function beginBatch(): void {
   batchDepth++;
+}
+
+function endBatch(): void {
+  batchDepth--;
+  if (batchDepth === 0) flushReactiveUpdates();
+}
+
+export function batch<T>(run: ReactiveReader<T>): T {
+  beginBatch();
   try {
     return run();
   } finally {
-    batchDepth--;
-    if (batchDepth === 0) flushReactiveUpdates();
+    endBatch();
   }
 }
 

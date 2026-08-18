@@ -244,4 +244,21 @@ describe("reactive graph", () => {
       expect.objectContaining({ kind: "dispose", observer: "render" }),
     ]));
   });
+
+  it("invalidates every observer of a source before recomputing any of them", () => {
+    const base = signal(1, { name: "base" });
+    const doubled = computed(() => base.value * 2, { name: "doubled" });
+    const sum = computed(() => base.value + doubled.value, { name: "sum" });
+    const seen: number[] = [];
+
+    const stop = effect(() => {
+      seen.push(sum.value);
+    });
+
+    base.set(5);
+    base.set(9);
+    stop();
+
+    expect(seen).toEqual([3, 15, 27]);
+  });
 });

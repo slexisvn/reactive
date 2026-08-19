@@ -1,6 +1,6 @@
 {
   "name": "@slexisvn/reactive",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Reactive graph runtime and Tera compiler extension.",
   "type": "module",
   "sideEffects": false,
